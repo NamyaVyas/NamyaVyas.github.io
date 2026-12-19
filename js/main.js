@@ -16,7 +16,7 @@ document.addEventListener("DOMContentLoaded", () => {
       </div>
     </article>`).join("");
 
-  // Recommendations are only shown once real recommendation text has been added.
+  // Full-width recommendations marquee. It pauses on hover, focus, and press-and-hold.
   const recommendationSection = document.getElementById("recommendations");
   const recommendationTrack = document.getElementById("recommendationTrack");
   const recommendations = window.portfolioRecommendations || [];
@@ -34,42 +34,29 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
       </article>`).join("");
 
-    let activeSlide = 0;
-    const slides = Array.from(recommendationTrack.children);
-    const dots = document.getElementById("recommendationDots");
-    const previous = document.getElementById("recommendationPrevious");
-    const next = document.getElementById("recommendationNext");
-    let rotation;
+    // Two identical groups create a seamless loop. Clones are excluded from assistive
+    // technology and keyboard navigation so each recommendation is announced once.
+    const originalGroup = document.createElement("div");
+    originalGroup.className = "recommendation-group";
+    Array.from(recommendationTrack.children).forEach(card => originalGroup.appendChild(card));
+    const clonedGroup = originalGroup.cloneNode(true);
+    clonedGroup.classList.add("is-clone");
+    clonedGroup.setAttribute("aria-hidden", "true");
+    clonedGroup.inert = true;
+    recommendationTrack.replaceChildren(originalGroup, clonedGroup);
 
-    dots.innerHTML = slides.map((_, i) =>
-      `<button type="button" class="recommendation-dot${i === 0 ? " is-active" : ""}" aria-label="Show recommendation ${i + 1}" aria-current="${i === 0 ? "true" : "false"}"></button>`
-    ).join("");
-    const dotButtons = Array.from(dots.children);
+    const carousel = recommendationSection.querySelector(".recommendation-carousel");
+    const pauseMarquee = () => carousel.classList.add("is-paused");
+    const resumeMarquee = () => carousel.classList.remove("is-paused");
 
-    const showSlide = index => {
-      activeSlide = (index + slides.length) % slides.length;
-      slides.forEach((slide, i) => slide.hidden = i !== activeSlide);
-      dotButtons.forEach((dot, i) => {
-        dot.classList.toggle("is-active", i === activeSlide);
-        dot.setAttribute("aria-current", String(i === activeSlide));
-      });
-    };
-    previous.addEventListener("click", () => showSlide(activeSlide - 1));
-    next.addEventListener("click", () => showSlide(activeSlide + 1));
-    dotButtons.forEach((dot, i) => dot.addEventListener("click", () => showSlide(i)));
-    const stopRotation = () => { if (rotation) window.clearInterval(rotation); };
-    const startRotation = () => {
-      stopRotation();
-      if (slides.length > 1 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        rotation = window.setInterval(() => showSlide(activeSlide + 1), 7000);
-      }
-    };
-    recommendationSection.addEventListener("mouseenter", stopRotation);
-    recommendationSection.addEventListener("mouseleave", startRotation);
-    recommendationSection.addEventListener("focusin", stopRotation);
-    recommendationSection.addEventListener("focusout", startRotation);
-    showSlide(0);
-    startRotation();
+    // Pointer events support mouse hover and touch/pen press-and-hold.
+    carousel.addEventListener("pointerdown", pauseMarquee);
+    window.addEventListener("pointerup", resumeMarquee);
+    window.addEventListener("pointercancel", resumeMarquee);
+    carousel.addEventListener("focusin", pauseMarquee);
+    carousel.addEventListener("focusout", event => {
+      if (!carousel.contains(event.relatedTarget)) resumeMarquee();
+    });
   }
 
   const certList = document.getElementById("certList");
